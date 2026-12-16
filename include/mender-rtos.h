@@ -65,6 +65,13 @@ mender_err_t mender_rtos_work_create(mender_rtos_work_params_t *work_params, voi
 mender_err_t mender_rtos_work_activate(void *handle);
 
 /**
+ * @brief Function used to activate a work without executing it now: it first executes when its period has passed
+ * @param handle Work handle
+ * @return MENDER_OK if the function succeeds, error code otherwise
+ */
+mender_err_t mender_rtos_work_activate_later(void *handle);
+
+/**
  * @brief Function used to deactivate a work
  * @param handle Work handle
  * @return MENDER_OK if the function succeeds, error code otherwise
