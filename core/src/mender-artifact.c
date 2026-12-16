@@ -25,6 +25,7 @@
  * SOFTWARE.
  */
 
+#include <errno.h>
 #include "mender-artifact.h"
 #include "mender-log.h"
 
@@ -321,8 +322,27 @@ mender_artifact_parse_tar_header(mender_artifact_ctx_t *ctx) {
     }
     ctx->file.name = tmp;
 
-    /* Retrieve file size */
-    sscanf(tar_header->size, "%o", (unsigned int *)&(ctx->file.size));
+    /* Retrieve file size: octal digits in the field's 12 bytes, after any
+     * spaces, ending with a NUL, a space or the field */
+    char size[sizeof(tar_header->size) + 1];
+    memcpy(size, tar_header->size, sizeof(tar_header->size));
+    size[sizeof(tar_header->size)] = '\0';
+
+    char *start = size;
+    while (' ' == *start) {
+        start++;
+    }
+    char *        end   = start;
+    unsigned long value = 0;
+    errno               = 0;
+    if (('0' <= *start) && (*start <= '7')) {
+        value = strtoul(start, &end, 8);
+    }
+    if ((end == start) || (0 != errno) || (('\0' != *end) && (' ' != *end))) {
+        mender_log_error("Invalid file size");
+        return MENDER_FAIL;
+    }
+    ctx->file.size  = (size_t)value;
     ctx->file.index = 0;
 
     /* Shift data in the buffer */
