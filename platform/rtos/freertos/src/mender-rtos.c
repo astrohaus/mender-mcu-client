@@ -225,13 +225,29 @@ mender_rtos_work_activate(void *handle) {
     mender_rtos_work_context_t *work_context = (mender_rtos_work_context_t *)handle;
 
     /* Start the timer to handle the work */
-    if (pdPASS != xTimerStart(work_context->timer_handle, portMAX_DELAY)) {
-        mender_log_error("Unable to start timer");
+    if (MENDER_OK != mender_rtos_work_activate_later(handle)) {
         return MENDER_FAIL;
     }
 
     /* Execute the work now */
     mender_rtos_timer_callback(work_context->timer_handle);
+
+    return MENDER_OK;
+}
+
+mender_err_t
+mender_rtos_work_activate_later(void *handle) {
+
+    assert(NULL != handle);
+
+    /* Get work context */
+    mender_rtos_work_context_t *work_context = (mender_rtos_work_context_t *)handle;
+
+    /* Start the timer to handle the work, which first fires when its period has passed */
+    if (pdPASS != xTimerStart(work_context->timer_handle, portMAX_DELAY)) {
+        mender_log_error("Unable to start timer");
+        return MENDER_FAIL;
+    }
 
     return MENDER_OK;
 }

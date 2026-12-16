@@ -202,13 +202,34 @@ mender_rtos_work_activate(void *handle) {
     /* Get work context */
     mender_rtos_work_context_t *work_context = (mender_rtos_work_context_t *)handle;
 
+    /* Give semaphore used to protect the work function, and start the timer to handle the work */
+    if (MENDER_OK != mender_rtos_work_activate_later(handle)) {
+        return MENDER_FAIL;
+    }
+
+    /* Execute the work now */
+    union sigval timer_data;
+    timer_data.sival_ptr = (void *)work_context;
+    mender_rtos_timer_callback(timer_data);
+
+    return MENDER_OK;
+}
+
+mender_err_t
+mender_rtos_work_activate_later(void *handle) {
+
+    assert(NULL != handle);
+
+    /* Get work context */
+    mender_rtos_work_context_t *work_context = (mender_rtos_work_context_t *)handle;
+
     /* Give semaphore used to protect the work function */
     if (0 != pthread_mutex_unlock(&work_context->sem_handle)) {
         mender_log_error("Unable to give semaphore");
         return MENDER_FAIL;
     }
 
-    /* Start the timer to handle the work */
+    /* Start the timer to handle the work, which first fires when its period has passed */
     struct itimerspec its;
     memset(&its, 0, sizeof(struct itimerspec));
     its.it_value.tv_sec    = work_context->params.period;
@@ -217,11 +238,6 @@ mender_rtos_work_activate(void *handle) {
         mender_log_error("Unable to start timer");
         return MENDER_FAIL;
     }
-
-    /* Execute the work now */
-    union sigval timer_data;
-    timer_data.sival_ptr = (void *)work_context;
-    mender_rtos_timer_callback(timer_data);
 
     return MENDER_OK;
 }

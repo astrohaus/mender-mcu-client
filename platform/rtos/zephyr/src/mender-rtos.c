@@ -162,6 +162,23 @@ mender_rtos_work_activate(void *handle) {
 }
 
 mender_err_t
+mender_rtos_work_activate_later(void *handle) {
+
+    assert(NULL != handle);
+
+    /* Get work context */
+    mender_rtos_work_context_t *work_context = (mender_rtos_work_context_t *)handle;
+
+    /* Give semaphore used to protect the work function */
+    k_sem_give(&work_context->sem_handle);
+
+    /* Start the timer to handle the work, which first fires when its period has passed */
+    k_timer_start(&work_context->timer_handle, K_MSEC(1000 * work_context->params.period), K_MSEC(1000 * work_context->params.period));
+
+    return MENDER_OK;
+}
+
+mender_err_t
 mender_rtos_work_deactivate(void *handle) {
 
     assert(NULL != handle);
