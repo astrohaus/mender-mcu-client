@@ -488,6 +488,14 @@ mender_client_update_work_function(void) {
     if (MENDER_OK != (ret = mender_api_check_for_deployment(&id, &artifact_name, &uri))) {
         mender_log_error("Unable to check for deployment");
         mender_client_deployment_check_done(false);
+
+        /* The token is got once, at the login, and the server ends it after
+         * a week by default: log in again. The authentication work runs now,
+         * at its own period until it succeeds, and starts this one again */
+        if ((MENDER_UNAUTHORIZED == ret) && (MENDER_OK == mender_rtos_work_activate(mender_client_authentication_work_handle))) {
+            mender_log_warning("The server refused the token, logging in again");
+            ret = MENDER_DONE;
+        }
         goto END;
     }
 

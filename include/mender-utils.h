@@ -45,11 +45,12 @@ extern "C" {
  * @brief Mender error codes
  */
 typedef enum {
-    MENDER_DONE      = 1,  /**< Done */
-    MENDER_OK        = 0,  /**< OK */
-    MENDER_FAIL      = -1, /**< Failure */
-    MENDER_NOT_FOUND = -2, /**< Not found */
-    MENDER_REFUSED   = -3, /**< The server answered, and refused the request */
+    MENDER_DONE         = 1,  /**< Done */
+    MENDER_OK           = 0,  /**< OK */
+    MENDER_FAIL         = -1, /**< Failure */
+    MENDER_NOT_FOUND    = -2, /**< Not found */
+    MENDER_REFUSED      = -3, /**< The server answered, and refused the request */
+    MENDER_UNAUTHORIZED = -4, /**< The server refused the device's token (401) */
 } mender_err_t;
 
 /**

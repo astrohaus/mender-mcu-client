@@ -291,7 +291,9 @@ mender_api_check_for_deployment(char **id, char **artifact_name, char **uri) {
         ret = MENDER_OK;
     } else {
         mender_api_print_response_error(response, status);
-        ret = MENDER_FAIL;
+        /* A 401: the server no longer takes the token (it ends one after a
+         * week by default, or it was revoked); the client logs in again */
+        ret = (401 == status) ? MENDER_UNAUTHORIZED : MENDER_FAIL;
     }
 
 END:
@@ -358,7 +360,12 @@ mender_api_publish_deployment_status(char *id, mender_deployment_status_t deploy
         ret = MENDER_OK;
     } else {
         mender_api_print_response_error(response, status);
-        ret = ((status >= 500) || (408 == status) || (429 == status)) ? MENDER_FAIL : MENDER_REFUSED;
+        if (401 == status) {
+            /* The token refused, not the report: the client logs in again */
+            ret = MENDER_UNAUTHORIZED;
+        } else {
+            ret = ((status >= 500) || (408 == status) || (429 == status)) ? MENDER_FAIL : MENDER_REFUSED;
+        }
     }
 
 END:
