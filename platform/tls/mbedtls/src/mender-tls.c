@@ -166,7 +166,7 @@ mender_tls_generate_authentication_keys(unsigned char **private_key, size_t *pri
     }
     *public_key_length = (size_t)ret;
     /* write_pubkey_der writes at the end of the buffer */
-    memcpy(*public_key, *public_key + MENDER_TLS_PUBLIC_KEY_LENGTH - *public_key_length, *public_key_length);
+    memmove(*public_key, *public_key + MENDER_TLS_PUBLIC_KEY_LENGTH - *public_key_length, *public_key_length);
     if (NULL == (tmp = realloc(*public_key, *public_key_length))) {
         mender_log_error("Unable to allocate memory");
         goto END;
@@ -286,7 +286,7 @@ mender_tls_generate_authentication_keys(unsigned char **private_key, size_t *pri
         goto END;
     }
     *private_key_length = (size_t)ret;
-    memcpy(*private_key, *private_key + MENDER_TLS_PRIVATE_KEY_LENGTH - *private_key_length, *private_key_length);
+    memmove(*private_key, *private_key + MENDER_TLS_PRIVATE_KEY_LENGTH - *private_key_length, *private_key_length);
     if (NULL == (tmp = realloc(*private_key, *private_key_length))) {
         mender_log_error("Unable to allocate memory");
         free(*private_key);
@@ -318,7 +318,7 @@ mender_tls_generate_authentication_keys(unsigned char **private_key, size_t *pri
         goto END;
     }
     *public_key_length = (size_t)ret;
-    memcpy(*public_key, *public_key + MENDER_TLS_PUBLIC_KEY_LENGTH - *public_key_length, *public_key_length);
+    memmove(*public_key, *public_key + MENDER_TLS_PUBLIC_KEY_LENGTH - *public_key_length, *public_key_length);
     if (NULL == (tmp = realloc(*public_key, *public_key_length))) {
         mender_log_error("Unable to allocate memory");
         free(*private_key);
