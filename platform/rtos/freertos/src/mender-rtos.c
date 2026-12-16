@@ -93,6 +93,12 @@ static void mender_rtos_work_queue_thread(void *arg);
  */
 static QueueHandle_t mender_rtos_work_queue_handle = NULL;
 
+/**
+ * @brief Given by the work queue thread as it ends, for mender_rtos_exit to
+ * wait on
+ */
+static SemaphoreHandle_t mender_rtos_work_queue_thread_ended = NULL;
+
 mender_err_t
 mender_rtos_init(void) {
 
@@ -101,12 +107,16 @@ mender_rtos_init(void) {
         mender_log_error("Unable to create work queue");
         return MENDER_FAIL;
     }
+    if (NULL == (mender_rtos_work_queue_thread_ended = xSemaphoreCreateBinary())) {
+        mender_log_error("Unable to create semaphore");
+        return MENDER_FAIL;
+    }
 
 #ifdef CONFIG_MENDER_CLIENT_WORK_QUEUE_PIN_TO_CORE
     if (pdPASS != xTaskCreatePinnedToCore(mender_rtos_work_queue_thread,
                        "mender",
                        (configSTACK_DEPTH_TYPE)(CONFIG_MENDER_RTOS_WORK_QUEUE_STACK_SIZE * 1024 / sizeof(configSTACK_DEPTH_TYPE)),
-                       NULL,
+                       (void *)mender_rtos_work_queue_handle,
                        CONFIG_MENDER_RTOS_WORK_QUEUE_PRIORITY,
                        NULL,
                        CONFIG_MENDER_RTOS_WORK_QUEUE_PINNED_CORE)) {
@@ -114,7 +124,7 @@ mender_rtos_init(void) {
     if (pdPASS != xTaskCreate(mender_rtos_work_queue_thread,
                        "mender",
                        (configSTACK_DEPTH_TYPE)(CONFIG_MENDER_RTOS_WORK_QUEUE_STACK_SIZE * 1024 / sizeof(configSTACK_DEPTH_TYPE)),
-                       NULL,
+                       (void *)mender_rtos_work_queue_handle,
                        CONFIG_MENDER_RTOS_WORK_QUEUE_PRIORITY,
                        NULL)) {
 #endif /* MENDER_CLIENT_WORK_QUEUE_PIN_TO_CORE */
@@ -336,6 +346,14 @@ mender_rtos_exit(void) {
         return MENDER_FAIL;
     }
 
+    /* Wait for the thread to end: it deletes its queue, and a client started
+     * again at once would otherwise have the new queue in the handle the old
+     * thread is still to delete */
+    xSemaphoreTake(mender_rtos_work_queue_thread_ended, portMAX_DELAY);
+    vSemaphoreDelete(mender_rtos_work_queue_thread_ended);
+    mender_rtos_work_queue_thread_ended = NULL;
+    mender_rtos_work_queue_handle       = NULL;
+
     return MENDER_OK;
 }
 
@@ -364,11 +382,12 @@ mender_rtos_timer_callback(TimerHandle_t handle) {
 static void
 mender_rtos_work_queue_thread(void *arg) {
 
-    (void)arg;
-    mender_rtos_work_context_t *work_context = NULL;
+    /* Its own queue, never the handle a newer client may have set */
+    QueueHandle_t               work_queue_handle = (QueueHandle_t)arg;
+    mender_rtos_work_context_t *work_context      = NULL;
 
     /* Handle work to be executed */
-    while (pdPASS == xQueueReceive(mender_rtos_work_queue_handle, &work_context, portMAX_DELAY)) {
+    while (pdPASS == xQueueReceive(work_queue_handle, &work_context, portMAX_DELAY)) {
 
         /* Check if empty work is received from the work queue, this ask the work queue thread to terminate */
         if (NULL == work_context) {
@@ -392,9 +411,9 @@ mender_rtos_work_queue_thread(void *arg) {
 END:
 
     /* Release memory */
-    vQueueDelete(mender_rtos_work_queue_handle);
-    mender_rtos_work_queue_handle = NULL;
+    vQueueDelete(work_queue_handle);
 
     /* Terminate work queue thread */
+    xSemaphoreGive(mender_rtos_work_queue_thread_ended);
     vTaskDelete(NULL);
 }

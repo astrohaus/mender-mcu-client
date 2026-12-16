@@ -79,6 +79,15 @@ mender_err_t mender_client_init(mender_client_config_t *config, mender_client_ca
 mender_err_t mender_client_exit(void);
 
 /**
+ * @brief Add-ons exit hook. Called by mender_client_exit once the client's
+ * works have stopped and before anything is released: the integrator exits
+ * the add-ons here, never before mender_client_exit, where a login that
+ * succeeds in between would activate an add-on already gone. Weak no-op
+ * default.
+ */
+void mender_client_addons_exit(void);
+
+/**
  * @brief Deployment-check hook. Called once per deployment check with its
  * outcome: ok=false when the check itself failed (network, server, parse),
  * ok=true when the server answered and there is nothing to install (no
