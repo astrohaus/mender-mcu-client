@@ -109,7 +109,7 @@ mender_rtos_init(void) {
     }
     if (NULL == (mender_rtos_work_queue_thread_ended = xSemaphoreCreateBinary())) {
         mender_log_error("Unable to create semaphore");
-        return MENDER_FAIL;
+        goto FAIL;
     }
 
 #ifdef CONFIG_MENDER_CLIENT_WORK_QUEUE_PIN_TO_CORE
@@ -130,10 +130,22 @@ mender_rtos_init(void) {
 #endif /* MENDER_CLIENT_WORK_QUEUE_PIN_TO_CORE */
 
         mender_log_error("Unable to create work queue thread");
-        return MENDER_FAIL;
+        goto FAIL;
     }
 
     return MENDER_OK;
+
+FAIL:
+
+    /* Release what was made, so that a later init starts over */
+    if (NULL != mender_rtos_work_queue_thread_ended) {
+        vSemaphoreDelete(mender_rtos_work_queue_thread_ended);
+        mender_rtos_work_queue_thread_ended = NULL;
+    }
+    vQueueDelete(mender_rtos_work_queue_handle);
+    mender_rtos_work_queue_handle = NULL;
+
+    return MENDER_FAIL;
 }
 
 mender_err_t
