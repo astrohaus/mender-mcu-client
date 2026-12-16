@@ -558,8 +558,16 @@ mender_artifact_read_data(mender_artifact_ctx_t *ctx, mender_err_t (*callback)(c
         return MENDER_FAIL;
     }
 
-    /* Check if a file name is provided (we don't check the extension because we don't know it) */
-    if (strlen("data/xxxx.tar") == strlen(ctx->file.name)) {
+    /* A file in a data tar is named after the tar, a '/' and its own name;
+     * without them, this is the tar itself (data/xxxx.tar, whatever its number
+     * of digits). sscanf matched the number alone, so ".tar" may be missing */
+    char *filename = strstr(ctx->file.name, ".tar");
+    if (NULL == filename) {
+        mender_log_error("Invalid artifact format");
+        return MENDER_FAIL;
+    }
+    filename += strlen(".tar");
+    if ('/' != *filename) {
 
         /* Begining of the data file */
         if (MENDER_OK != (ret = callback(ctx->payloads.values[index].type, ctx->payloads.values[index].meta_data, NULL, 0, NULL, 0, 0))) {
@@ -569,6 +577,7 @@ mender_artifact_read_data(mender_artifact_ctx_t *ctx, mender_err_t (*callback)(c
 
         return MENDER_DONE;
     }
+    filename++;
 
     /* Check size of the data */
     if (0 == mender_artifact_round_up(ctx->file.size, MENDER_ARTIFACT_STREAM_BLOCK_SIZE)) {
@@ -592,7 +601,7 @@ mender_artifact_read_data(mender_artifact_ctx_t *ctx, mender_err_t (*callback)(c
         if (MENDER_OK
             != (ret = callback(ctx->payloads.values[index].type,
                                ctx->payloads.values[index].meta_data,
-                               strstr(ctx->file.name, ".tar") + strlen(".tar") + 1,
+                               filename,
                                ctx->file.size,
                                ctx->input.data,
                                ctx->file.index,
