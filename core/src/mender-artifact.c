@@ -312,16 +312,18 @@ mender_artifact_parse_tar_header(mender_artifact_ctx_t *ctx) {
         return MENDER_FAIL;
     }
 
-    /* Compute the new file name */
+    /* Compute the new file name: the field's 100 bytes hold no end when the
+     * name fills them */
+    const int name_length = (int)strnlen(tar_header->name, sizeof(tar_header->name));
     if (NULL != ctx->file.name) {
-        if (NULL == (tmp = (char *)malloc(strlen(ctx->file.name) + strlen("/") + strlen(tar_header->name) + 1))) {
+        if (NULL == (tmp = (char *)malloc(strlen(ctx->file.name) + strlen("/") + name_length + 1))) {
             mender_log_error("Unable to allocate memory");
             return MENDER_FAIL;
         }
-        sprintf(tmp, "%s/%s", ctx->file.name, tar_header->name);
+        sprintf(tmp, "%s/%.*s", ctx->file.name, name_length, tar_header->name);
         free(ctx->file.name);
     } else {
-        if (NULL == (tmp = strdup(tar_header->name))) {
+        if (NULL == (tmp = strndup(tar_header->name, name_length))) {
             mender_log_error("Unable to allocate memory");
             return MENDER_FAIL;
         }
