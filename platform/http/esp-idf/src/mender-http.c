@@ -30,6 +30,7 @@
 #include <esp_crt_bundle.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <strings.h>
 #include "mender-http.h"
 #include "mender-log.h"
 
@@ -98,8 +99,19 @@ mender_http_perform(char *               jwt,
     char *                   bearer   = NULL;
     bool                     tls_held = false;
 
+    /* Over TLS only: a path is put after the host, and anything else is a URL
+     * (an artifact's URI from the server); either must begin with https://.
+     * A URI the server sent as http:// was downloaded in clear. Refused before
+     * the gate, with nothing opened */
+    const bool is_path = ('/' == path[0]);
+    if (0 != strncasecmp(is_path ? mender_http_config.host : path, "https://", strlen("https://"))) {
+        mender_log_error("Refused: not over TLS");
+        ret = MENDER_FAIL;
+        goto END;
+    }
+
     /* Compute URL if required */
-    if (strncmp(path, "http", strlen("http"))) {
+    if (is_path) {
         if (NULL == (url = (char *)malloc(strlen(mender_http_config.host) + strlen(path) + 1))) {
             mender_log_error("Unable to allocate memory");
             ret = MENDER_FAIL;
