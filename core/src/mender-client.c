@@ -253,6 +253,11 @@ mender_client_exit(void) {
     mender_rtos_work_deactivate(mender_client_authentication_work_handle);
     mender_rtos_work_deactivate(mender_client_update_work_handle);
 
+    /* The add-ons exit now, with no client work left to activate them (a
+     * login that succeeds activates them) and everything they use still
+     * there */
+    mender_client_addons_exit();
+
     /* Delete mender client works */
     mender_rtos_work_delete(mender_client_initialization_work_handle);
     mender_client_initialization_work_handle = NULL;
@@ -457,6 +462,11 @@ REBOOT:
     }
 
     return MENDER_DONE;
+}
+
+/* Add-ons exit hook — see mender-client.h. Weak no-op default. */
+__attribute__((weak)) void
+mender_client_addons_exit(void) {
 }
 
 /* Deployment-check hook — see mender-client.h. Weak no-op default. */
